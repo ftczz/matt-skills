@@ -1,39 +1,29 @@
 ---
 name: tdd
-description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
+description: Use for explicit test-first requests or independently specified changes to permissions, billing, critical business calculations, defined input/output contracts, data compatibility or critical state transitions. Apply only to affected behavior.
+metadata:
+  descriptionZh: 明确要求测试先行，或权限、计费、关键业务计算、明确的输入输出契约、数据兼容或关键状态转换有可独立判定的变化时使用。仅覆盖相关行为。
 ---
 
-# Test-Driven Development
+# Test-driven development
 
-TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
+Follow explicit user and approved ticket requirements. Risk tier, task size or a request for tests alone does not mandate TDD for an entire ticket.
 
-When exploring the codebase, read `GLOSSARY.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
+Use `diagnosing-bugs` when the cause or causal chain is unclear, a minimal fix fails or the same failure recurs. A known cross-module fix needs no extra diagnosis.
 
-## What a good test is
+## Choose the expected behavior
 
-Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
+- Use approved acceptance criteria and agreed test boundaries directly. Verify proposed solutions, suspected causes and unconfirmed upstream capabilities against evidence before relying on them. Reuse reliable findings. Ask only about unresolved decisions or scope changes.
+- Test through the caller-visible interface. Derive expectations from an independent example, contract, caller or known-good fixture. Check relevant project terms and ADRs. Use `codebase-design` for interface design questions.
+- Cover meaningful boundaries such as rounding, deduplication, rejection or legacy inputs. Where a substitute could hide the defect, use a real object, captured fixture or integration path. Check mock responses, errors and side effects against an independent recording, documented types or a contract test.
 
-See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
+See [tests.md](tests.md) and [mocking.md](mocking.md) for examples.
 
-## Seams: where tests go
+## Test one behavior at a time
 
-A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+1. **Red.** Reuse a relevant failing test. If an approved change supersedes an existing expectation, update just that expectation against the requirement, preserve other assertions and run it on the old implementation. Add cases only for missing coverage. Confirm failure for the intended reason. Setup errors and unrelated failures do not count.
+2. **Green.** Make the smallest change and rerun the same focused check. Revisit the independent source before revising an expectation. Leave unrelated refactoring for review.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+Group related regressions at an existing checkpoint or task completion. Replay the original scenario after a reduced reproduction. Reuse equivalent results for the same revision, environment and scope. Complete required acceptance and real-system checks.
 
-Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
-
-When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
-
-## Anti-patterns
-
-- **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
-- **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
-- **Mock drift**: a boundary mock returns, raises or writes something the real dependency never would, so the test passes against behaviour that doesn't exist. Take the mock's behaviour from an independent source of truth too: a recorded response, the dependency's docs or types, a contract test.
-- **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
-
-## Rules of the loop
-
-- **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
-- **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
+If automation cannot exercise the behavior, use the closest faithful check before and after the change. Report the gap. Never claim an unrun check passed, weaken acceptance criteria or build a new platform solely for this loop.

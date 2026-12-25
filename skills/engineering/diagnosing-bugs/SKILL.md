@@ -1,11 +1,15 @@
 ---
 name: diagnosing-bugs
-description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
+description: Diagnose bugs with unclear causes, cross-module failures, intermittent behavior, or performance regressions; also use when explicitly invoked. A clear error location or an existing failing test normally needs a direct minimal fix, not this full workflow.
+metadata:
+  descriptionZh: 用于原因不明、跨模块、间歇性故障及性能回归；明确错误位置或已有失败测试时优先直接验证最小修复。
 ---
 
 # Diagnosing Bugs
 
-A discipline for hard bugs. Skip phases only when explicitly justified.
+Choose the lightest path supported by the evidence. With a clear error location, direct evidence, or an existing failing test, verify the smallest fix and its relevant regression behavior. Escalate to the diagnostic phases below when the cause remains unclear or that fix fails; phases are tools, not mandatory deliverables.
+
+Keep probes within the task's authorized environment and resources. A diagnostic need does not authorize a new test framework, reproduction platform, production instrumentation, paid service, or architectural refactor. Use the existing capability first; explain any necessary scope expansion before proceeding.
 
 When exploring the codebase, read `GLOSSARY.md` (if it exists) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
 
@@ -19,7 +23,7 @@ If the redacted output is not enough to diagnose the bug, say so and ask the use
 
 **This is the skill.** Everything else is mechanical. If you have a **tight** pass/fail signal for the bug (one that goes red on _this_ bug), you will find the cause; bisection, hypothesis-testing, and instrumentation all just consume it. If you don't have one, no amount of staring at code will save you.
 
-Spend disproportionate effort here. **Be aggressive. Be creative. Refuse to give up.**
+Reuse an existing failing test, command, or captured symptom where possible. Build only the smallest additional probe needed to distinguish likely causes. Stop adding diagnostic infrastructure once the evidence supports a focused fix.
 
 ### Ways to construct one, in roughly this order
 
@@ -38,7 +42,7 @@ Build the right feedback loop, and the bug is 90% fixed.
 
 ### Tighten the loop
 
-Treat the loop as a product. Once you have _a_ loop, **tighten** it:
+Tighten a loop only when its speed, noise, or nondeterminism is obstructing the diagnosis:
 
 - Can I make it faster? (Cache setup, skip unrelated init, narrow the test scope.)
 - Can I make the signal sharper? (Assert on the specific symptom, not "didn't crash".)
@@ -48,11 +52,11 @@ A 30-second flaky loop is barely better than no loop; a 2-second deterministic o
 
 ### Non-deterministic bugs
 
-The goal is not a clean repro but a **higher reproduction rate**. Loop the trigger 100×, parallelise, add stress, narrow timing windows, inject sleeps. A 50%-flake bug is debuggable; 1% is not, so keep raising the rate until it's debuggable.
+Use a bounded sample or controlled replay to improve the signal. Choose attempts and resource limits for the environment; avoid uncontrolled stress or parallel load. If repeated probes yield no new evidence, report what remains unknown rather than extending the same loop indefinitely.
 
 ### When you genuinely cannot build a loop
 
-Stop and say so explicitly. List what you tried. Ask the user for: (a) access to whatever environment reproduces it, (b) a redacted captured artifact (HAR file, log dump, core dump, screen recording with timestamps), or (c) permission to add temporary production instrumentation. Do **not** proceed to hypothesise without a loop.
+Report the missing reproduction capability and what you tried. Continue read-only diagnosis from concrete logs, stack traces, or code evidence when useful, labeling hypotheses as unverified. Request only the missing access or redacted artifact necessary for the next check; production instrumentation requires separate authorization.
 
 ### Completion criterion: a tight loop that goes red
 
@@ -60,10 +64,10 @@ Phase 1 is done when the loop is **tight** and **red-capable**: you can name **o
 
 - [ ] **Red-capable**: it drives the actual bug code path and asserts the **user's exact symptom**, so it can go red on this bug and green once fixed. Not "runs without erroring"; it must be able to _catch this specific bug_.
 - [ ] **Deterministic**: same verdict every run (flaky bugs: a pinned, high reproduction rate, per above).
-- [ ] **Fast**: seconds, not minutes.
-- [ ] **Agent-runnable**: you can run it unattended; a human in the loop only via `scripts/hitl-loop.template.sh`.
+- [ ] **Proportionate**: focused on the symptom; avoid rebuilding a valid slow integration test merely to make it faster.
+- [ ] **Runnable where practical**: prefer an unattended command; a direct human observation is acceptable when that is the available evidence. The HITL template is optional.
 
-If you catch yourself reading code to build a theory before this command exists, **stop: jumping straight to a hypothesis is the exact failure this skill prevents.** No red-capable command, no Phase 2.
+Use this checklist when constructing a reproduction loop. An existing decisive failing test or direct evidence can justify moving to a focused fix without creating another loop.
 
 ## Phase 2: Reproduce + minimise
 
@@ -81,13 +85,13 @@ Once it's red, shrink the repro to the **smallest scenario that still goes red**
 
 Why bother: a minimal repro shrinks the hypothesis space in Phase 3 (fewer moving parts left to suspect) and becomes the clean regression test in Phase 5.
 
-Done when **every remaining element is load-bearing**: removing any one of them makes the loop go green.
+Stop minimising once the reproduction isolates enough of the failure to test the likely cause. Exhaustively proving that every element is essential is unnecessary.
 
-Do not proceed until you have reproduced **and** minimised.
+Reuse a sufficiently focused existing reproduction; avoid minimisation work that would not affect the next decision.
 
 ## Phase 3: Hypothesise
 
-Generate **3–5 ranked hypotheses** before testing any of them. Single-hypothesis generation anchors on the first plausible idea.
+List only plausible hypotheses supported by the evidence, ranked when there is more than one. Test a directly supported cause first; do not invent alternatives to meet a fixed count.
 
 Each hypothesis must be **falsifiable**: state the prediction it makes.
 
@@ -95,7 +99,7 @@ Each hypothesis must be **falsifiable**: state the prediction it makes.
 
 If you cannot state the prediction, the hypothesis is a vibe: discard or sharpen it.
 
-**Show the ranked list to the user before testing.** They often have domain knowledge that re-ranks instantly ("we just deployed a change to #3"), or know hypotheses they've already ruled out. Cheap checkpoint, big time saver. Don't block on it; proceed with your ranking if the user is AFK.
+Share a brief diagnostic update when the uncertainty matters. Continue authorized checks without a separate approval ceremony; ask only when missing information or an expanded action requires the user's decision.
 
 ## Phase 4: Instrument
 
@@ -117,7 +121,7 @@ Write the regression test **before the fix**, but only if there is a **correct s
 
 A correct seam is one where the test exercises the **real bug pattern** as it occurs at the call site. If the only available seam is too shallow (single-caller test when the bug needs multiple callers, unit test that can't replicate the chain that triggered the bug), a regression test there gives false confidence.
 
-**If no correct seam exists, that itself is the finding.** Note it. The codebase architecture is preventing the bug from being locked down. Flag this for the next phase.
+If no suitable existing test seam exists, record the verification limit. Do not infer that the architecture must be changed; use a narrow alternative check or propose any necessary expansion separately.
 
 If a correct seam exists:
 
@@ -129,10 +133,10 @@ If a correct seam exists:
 
 ## Phase 6: Cleanup
 
-Required before declaring done:
+For a completed fix, verify the relevant items below. A diagnosis-only request ends with findings and remaining uncertainty, without implementing a fix:
 
 - [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
 - [ ] Regression test passes (or absence of seam is documented)
 - [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
 - [ ] Throwaway prototypes deleted (or moved to a clearly-marked debug location)
-- [ ] The hypothesis that turned out correct is stated in the commit / PR message, so the next debugger learns
+- [ ] State the supported cause in the final report and, only if a commit/PR is already authorized, its message. This checklist does not authorize Git publication.
