@@ -23,14 +23,15 @@ git remote add upstream https://github.com/mattpocock/skills.git
 
 本地使用 `matt-` 前缀的环境通过自身的共享源和安装索引维护。发布到本分支时将名称与跨技能调用还原为仓库原名，并保留本地语言说明。回迁时反向映射，保留本地入口、别名和引用。仓库合并不会更新已安装的技能。不要把个人配置、绝对路径、私有工单和运行日志带进公开提交。
 
-## 两项长期定制
+## 三项长期定制
 
 | 技能 | 合并时要保留的行为 | 用什么例子检查 |
 |---|---|---|
 | [tdd](skills/engineering/tdd/SKILL.md) | 按行为触发。批准的业务预期可直接使用，待验证能力和实现建议仍需证据。复用已有失败测试，保留未改变的约束。定向复测后合并相关回归。 | 字段改为可选，先让旧实现暴露缺省值失败，保留拒绝零值的断言。换文案无需额外红绿循环。 |
 | [diagnosing-bugs](skills/engineering/diagnosing-bugs/SKILL.md) | 原因清楚时直接验证最小修复。疑难故障用能区分解释的探针。允许只诊断，控制探查范围，清理临时改动并复验原场景。 | 调用返回成功但窗口没有出现，检查实际窗口。已有可复现失败时不另建平台。 |
+| [implement-spec](skills/engineering/implement-spec/SKILL.md) | 按依赖和写集并发，按最小可独立交付范围合入。复用项目评审与验证，保留高风险早审和整体验收。 | 两端必须一起接通才能通过契约测试时组内联调。独立修复无需等待。共享文件只约束写入顺序。 |
 
-[ask-matt](skills/engineering/ask-matt/SKILL.md) 只同步以上两个入口的说明。两份用户文档、目录索引和菜单摘要随规则一起更新。其余技能的执行逻辑沿用上游。现有上游编排技能仍可能主动调用 TDD。
+[ask-matt](skills/engineering/ask-matt/SKILL.md) 只同步以上三个入口的说明。用户文档、目录索引和菜单摘要随规则一起更新。其余技能的执行逻辑沿用上游。单票 implement 保留上游默认流程。
 
 ## 更新一次
 
@@ -46,7 +47,7 @@ git fetch origin
 git rev-list --left-right --count origin/main...upstream/main
 git log --oneline origin/maintained..upstream/main
 git diff --name-status origin/maintained...upstream/main -- skills docs .claude-plugin scripts
-git diff origin/maintained...upstream/main -- skills/engineering/tdd skills/engineering/diagnosing-bugs skills/engineering/ask-matt
+git diff origin/maintained...upstream/main -- skills/engineering/tdd skills/engineering/diagnosing-bugs skills/engineering/implement-spec skills/engineering/ask-matt
 ```
 
 工作区有未保存改动时保持原样，换干净工作树处理。左右计数的左列非零代表个人主线含独有提交，先查清来历。没有新增上游提交时无需合并。检查新脚本、钩子、工具权限和外部操作后再运行它们。
@@ -78,10 +79,10 @@ git diff --cached --check
 npm ci --ignore-scripts
 npm run check-frontmatter
 npm run check-plugin-version
-git diff --cached -- skills/engineering/tdd skills/engineering/diagnosing-bugs skills/engineering/ask-matt
+git diff --cached -- skills/engineering/tdd skills/engineering/diagnosing-bugs skills/engineering/implement-spec skills/engineering/ask-matt
 ```
 
-未解决冲突清单应为空。核对上表两个行为样例。按 [仓库约定](AGENTS.md) 对照文档和调用入口。只有涉及插件清单时才补跑相应校验。静态检查不能证明模型实际遵循。
+未解决冲突清单应为空。核对上表的行为样例。按 [仓库约定](AGENTS.md) 对照文档和调用入口。只有涉及插件清单时才补跑相应校验。静态检查不能证明模型实际遵循。
 
 验证通过且获准发布后提交合并，先在个人 Fork 内复核。若采用 PR，将基仓库明确选为 `ftczz/matt-skills`，目标分支选 `maintained`，使用 **Create a merge commit** 保留上游祖先。不要 squash 这次同步，也不要向原作者提交个人定制。
 
@@ -104,7 +105,6 @@ git push -u origin HEAD:refs/heads/sync/matt-review
 
 | 优先级 | 候选 | 判断与理由 |
 |---|---|---|
-| 优先试用后决定 | [implement-spec](skills/engineering/implement-spec/SKILL.md) | 为每张票建独立工作树并调用 TDD，还管理集成、PR 与关票。已有调度器时先避免重复编排。若经常直接调用，优先把 TDD 范围和发布权限交给项目规则。 |
 | 同期观察 | [implement](skills/engineering/implement/SKILL.md) | 缺省提交当前分支，再启动评审。仅在频繁需要只改不提交或重复评审时，才值得维护自用入口。 |
 | 先用项目约定 | [to-tickets](skills/engineering/to-tickets/SKILL.md)、[to-spec](skills/engineering/to-spec/SKILL.md)、[triage](skills/engineering/triage/SKILL.md) | 拆票已覆盖依赖与审批。平台、模板、状态词汇、验证范围和发布权限在项目里定义。出现跨项目反复误出票时再抽取公共规则。 |
 | 先用项目约定 | [code-review](skills/engineering/code-review/SKILL.md) | 已有规范与需求双轴，且项目规则优先。先在调用处控制重复评审和阻断标准。 |
